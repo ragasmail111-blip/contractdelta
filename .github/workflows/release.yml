@@ -1,0 +1,76 @@
+name: Build and release
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+concurrency:
+  group: contractdelta-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.metadata.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate source and build distributions
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check dist/*
+          python -m pip install --no-deps dist/*.whl
+          python -m unittest discover -s tests -v
+          contractdelta --version
+      - name: Prepare release metadata and integrity checks
+        id: metadata
+        shell: bash
+        run: |
+          python scripts/release_metadata.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-packages
+          path: |
+            dist/*
+            release-info/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-packages
+          path: release-artifact
+      - name: Publish formal GitHub prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid release metadata"; exit 2
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Existing release $TAG not modified."; exit 0
+          fi
+          (cd release-artifact/dist && sha256sum --check ../release-info/SHA256SUMS)
+          gh release create "$TAG" release-artifact/dist/* release-artifact/release-info/SHA256SUMS \
+            --target "$GITHUB_SHA" --title "ContractDelta $TAG" \
+            --notes-file release-artifact/release-info/RELEASE_NOTES.md --prerelease

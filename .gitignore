@@ -6,3 +6,5 @@ build/
 dist/
 reports/
 .pytest_cache/
+
+release-info/

@@ -12,7 +12,9 @@ Related approaches include golden-file tests, Bats, approval testing, and tools 
 
 ## Quick start
 
-From a checkout of this repository:
+Download the wheel from [GitHub Releases](https://github.com/ragasmail111-blip/contractdelta/releases), or install from a checkout of this repository. PyPI publication is separately controlled and may not yet be available.
+
+From a checkout:
 
 ```bash
 python -m pip install .
@@ -127,6 +129,9 @@ See [the CI guide](docs/ci.md) for a reusable action, trusted manifest guidance 
 ## Documentation
 
 - [Manifest reference](docs/manifest.md)
+- [Release and distribution workflow](docs/releasing.md)
+- [Downstream integration process](docs/pilots.md)
+- [Community and support](SUPPORT.md)
 - [CI integration](docs/ci.md)
 - [Limitations and threat model](SECURITY.md)
 - [Validation evidence and benchmark](docs/release-evidence.md)
@@ -135,7 +140,7 @@ See [the CI guide](docs/ci.md) for a reusable action, trusted manifest guidance 
 
 ## Status
 
-Alpha software. The original v0.1 CI matrix passed all nine jobs across Windows, Linux and macOS with Python 3.11–3.13. v0.2 adds features and has passed local validation; check Actions for the latest cross-platform results. Independent adoption and compatibility with real downstream projects remain to be evaluated. API credits are not required to use ContractDelta.
+Alpha software. The original v0.1 CI matrix passed all nine jobs across Windows, Linux and macOS with Python 3.11–3.13. v0.2 passed all ten hosted CI jobs, including the composite-action integration; see [run 2](https://github.com/ragasmail111-blip/contractdelta/actions/runs/50444166761). v0.2.1 fixes exact JSON decimal comparisons and adds packaging; check Actions for its latest cross-platform results. Independent adoption and compatibility with real downstream projects remain to be evaluated. API credits are not required to use ContractDelta.
 
 Run the test suite:
 

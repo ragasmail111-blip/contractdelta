@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1 — Release packaging and JSON precision
+
+- Fix a confirmed comparator defect: high-precision JSON number differences could previously be rounded away.
+- Preserve exact decimal digits, including underflow values, while retaining ordinary canonical output.
+- Add tests for adjacent high-precision numbers, equivalent representations, ordinary JSON and numeric overflow.
+- Add validated wheel/source distribution releases, SHA-256 checksums, and a manual keyless PyPI publishing workflow.
+- Add release instructions and a community support and downstream pilot process.
+
+Existing baselines involving previously rounded high-precision JSON may need review and intentional recapture. This is a correctness fix, not an ordinary comparison-mode change.
+
 ## 0.2.0 — Git and generated-file contracts
 
 - Git-native comparisons export exact commit snapshots without altering the working tree.

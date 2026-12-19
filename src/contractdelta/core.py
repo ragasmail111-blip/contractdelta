@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal, InvalidOperation
 import hashlib
 import json
 import math
@@ -228,6 +229,50 @@ def _unique_object(pairs):
     return out
 
 
+def _parse_decimal(token: str) -> Decimal:
+    # Validate the existing finite-float range but preserve exact decimal digits
+    # within it, including numbers that would underflow to zero as binary floats.
+    if not math.isfinite(float(token)):
+        raise ValueError("JSON floating number is outside the supported finite range")
+    number = Decimal(token)
+    return number
+
+
+def _decimal_json(value: Decimal) -> str:
+    floating = float(value)
+    # Preserve historical canonical output for ordinary numbers when doing so
+    # is lossless. This keeps existing baseline strings stable in common cases.
+    if Decimal(repr(floating)) == value:
+        return json.dumps(floating, allow_nan=False)
+    # Serialize precise decimals without relying on Decimal.normalize(), which
+    # rounds using the ambient context. Strip trailing zeroes exactly.
+    sign, digits, exponent = value.as_tuple()
+    digits = list(digits)
+    while len(digits) > 1 and digits[-1] == 0:
+        digits.pop()
+        exponent += 1
+    coefficient = str(digits[0])
+    if len(digits) > 1:
+        coefficient += "." + "".join(map(str, digits[1:]))
+    adjusted = exponent + len(digits) - 1
+    return ("-" if sign else "") + coefficient + "e" + str(adjusted)
+
+
+def _canonical_json(value, level=0) -> str:
+    """Deterministic JSON renderer; Decimal values retain all significant digits."""
+    if isinstance(value, Decimal):
+        return _decimal_json(value)
+    if isinstance(value, dict) and value:
+        indent = "  " * (level + 1)
+        children = [indent + json.dumps(k, ensure_ascii=True) + ": " + _canonical_json(value[k], level + 1)
+                    for k in sorted(value)]
+        return "{\n" + ",\n".join(children) + "\n" + "  " * level + "}"
+    if isinstance(value, list) and value:
+        indent = "  " * (level + 1)
+        return "[\n" + ",\n".join(indent + _canonical_json(v, level + 1) for v in value) + "\n" + "  " * level + "]"
+    return json.dumps(value, ensure_ascii=True, sort_keys=True, allow_nan=False)
+
+
 def canonical(data: bytes, mode: str, root: Path, case: Case, *, stdout: bool, scratch: Path | None = None, ignore_json: tuple[str, ...] | None = None) -> str:
     try:
         text = data.decode("utf-8").replace("\r\n", "\n")
@@ -242,13 +287,13 @@ def canonical(data: bytes, mode: str, root: Path, case: Case, *, stdout: bool, s
     replacements.sort(key=lambda item: len(str(item[0])), reverse=True)
     if mode == "json":
         try:
-            value = json.loads(text, parse_constant=_reject_constant, object_pairs_hook=_unique_object)
+            value = json.loads(text, parse_constant=_reject_constant, object_pairs_hook=_unique_object, parse_float=_parse_decimal)
             for ptr in (ignore_json if ignore_json is not None else (case.ignore_json if stdout else ())):
                 _remove_pointer(value, ptr)
             if replacements:
                 value = _normalize_json_strings(value, replacements)
-            return json.dumps(value, ensure_ascii=True, sort_keys=True, indent=2, allow_nan=False) + "\n"
-        except (ValueError, RecursionError) as e:
+            return _canonical_json(value) + "\n"
+        except (ValueError, RecursionError, InvalidOperation, OverflowError) as e:
             raise ContractError(f"{case.id}: output is not supported JSON: {e}") from e
     return _replace_paths(text, replacements)
 

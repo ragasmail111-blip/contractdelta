@@ -1,0 +1,55 @@
+name: Publish release to PyPI
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published GitHub release tag (e.g. v0.2.1)
+        required: true
+        default: v0.2.1
+permissions:
+  contents: read
+concurrency:
+  group: contractdelta-pypi
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release artifacts and verify checksums
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a version tag"; exit 2
+          fi
+          mkdir -p dist
+          gh release download "$TAG" --pattern "*.whl" --pattern "*.tar.gz" --pattern SHA256SUMS --dir dist
+          (cd dist && sha256sum --check SHA256SUMS)
+          version="${TAG#v}"
+          test -f "dist/contractdelta-${version}-py3-none-any.whl"
+          test -f "dist/contractdelta-${version}.tar.gz"
+          rm dist/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pypi-distributions
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: prepare
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pypi-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
