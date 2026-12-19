@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "contractdelta"
+version = "0.1.0"
+description = "Compare command behavior across software revisions and preserve reproducible regression evidence."
+requires-python = ">=3.11"
+license = "MIT"
+readme = "README.md"
+keywords = ["testing", "regression", "cli", "ci", "contracts"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Topic :: Software Development :: Testing",
+  "Programming Language :: Python :: 3",
+]
+dependencies = []
+
+[project.scripts]
+contractdelta = "contractdelta.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,17 @@
+version = 1
+
+[[case]]
+id = "single-item"
+argv = ["{python}", "shop.py", "1"]
+stdout = "json"
+ignore_json = ["/build"]
+
+[[case]]
+id = "multi-item"
+argv = ["{python}", "shop.py", "4"]
+stdout = "json"
+ignore_json = ["/build"]
+
+[[case]]
+id = "invalid-quantity"
+argv = ["{python}", "shop.py", "0"]
