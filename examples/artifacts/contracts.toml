@@ -1,0 +1,13 @@
+version = 1
+
+[[case]]
+id = "build-invoice"
+argv = ["{python}", "build.py", "{scratch}/output"]
+
+[[case.artifact]]
+path = "output/invoice.json"
+mode = "json"
+
+[[case.artifact]]
+path = "output/index.bin"
+mode = "sha256"

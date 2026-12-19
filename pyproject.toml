@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "contractdelta"
-version = "0.1.0"
+version = "0.2.0"
 description = "Compare command behavior across software revisions and preserve reproducible regression evidence."
 requires-python = ">=3.11"
 license = "MIT"
@@ -18,6 +18,11 @@ classifiers = [
   "Programming Language :: Python :: 3",
 ]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/ragasmail111-blip/contractdelta"
+Repository = "https://github.com/ragasmail111-blip/contractdelta"
+Issues = "https://github.com/ragasmail111-blip/contractdelta/issues"
 
 [project.scripts]
 contractdelta = "contractdelta.cli:main"

@@ -2,7 +2,7 @@
 
 **Catch behavioral changes before they reach users.**
 
-ContractDelta is an early-stage, open-source, language-agnostic regression testing CLI. Declare a set of commands once, compare their behavior across two checkouts, and produce machine-readable evidence when exit codes, standard output or standard error change. It runs offline with Python 3.11+ and has no runtime dependencies.
+ContractDelta is an early-stage, open-source, language-agnostic regression testing CLI and GitHub Action. Declare a set of commands once, compare their behavior across two checkouts, and produce machine-readable evidence when exit codes, standard output, standard error or generated files change. It runs offline with Python 3.11+ and has no runtime dependencies.
 
 ## Why it exists
 
@@ -72,7 +72,43 @@ contractdelta check --manifest contracts.toml --root . --baseline baseline.json 
 
 Review the baseline before committing it. A changed contract fingerprint means the baseline must be intentionally recaptured; use `capture --force` only after reviewing changes.
 
-## Features in v0.1
+### Compare actual Git commits
+
+```bash
+contractdelta compare-git --repo . --manifest contracts.toml --base-ref HEAD~1 --candidate-ref HEAD --repeat 2 --jobs 4 --report reports/result.json --html reports/report.html
+```
+
+This resolves both refs to full commit IDs, exports committed snapshots into disposable directories, and records the IDs in the reports. It does not modify your Git working tree. Git must be available; snapshots do not contain `.git`, untracked files, or installed dependencies, and links and special files are rejected.
+
+### Test generated artifacts
+
+```toml
+[[case]]
+id = "build"
+argv = ["{python}", "build.py", "{scratch}/output"]
+
+[[case.artifact]]
+path = "output/invoice.json"
+mode = "json"
+
+[[case.artifact]]
+path = "output/bundle.bin"
+mode = "sha256"
+```
+
+Each repetition gets fresh scratch storage for explicit outputs. Compare text, JSON, or binary hashes; disappearance of a required reference output is a regression. Try the supplied fixture:
+
+```bash
+contractdelta compare --manifest examples/artifacts/contracts.toml --baseline-root examples/artifacts/baseline --candidate-root examples/artifacts/candidate --html reports/artifacts.html
+```
+
+The fixture should detect two changed artifacts in one failing contract, despite identical command output.
+
+### Integrate as a GitHub Action
+
+See [the CI guide](docs/ci.md) for a reusable action, trusted manifest guidance and evidence upload. Start with `--summary-only` for CI: it omits observation values and raw execution errors from all report formats and comparison output (IDs and paths may still disclose information).
+
+## Features in v0.2
 
 - Compare two source trees with a shared test manifest, or compare a candidate with a stored baseline.
 - Observe exit code, stdout and stderr independently.
@@ -80,7 +116,12 @@ Review the baseline before committing it. A changed contract fingerprint means t
 - Mask explicit JSON pointers while retaining array structure; fail if the requested pointer is absent.
 - Detect unstable observations through repeat runs.
 - Run without a shell by default, with configurable timeouts, restricted inherited environment, and bounded output reads.
-- Produce JSON evidence, JUnit XML and Markdown summaries for maintainers and CI.
+- Produce JSON evidence, JUnit XML, Markdown summaries and standalone HTML reports.
+- Compare committed Git snapshots with exact commit provenance.
+- Check generated text, JSON and SHA-256 binary outputs from fresh per-run scratch directories.
+- Run independent cases in parallel with stable report order, or select specific cases.
+- Validate manifests without executing commands; independent reference failures do not hide other cases.
+- Integrate through the bundled composite GitHub Action; no paid API is needed.
 - Reject changed case specifications when checking a persisted baseline.
 
 ## Documentation
@@ -88,18 +129,27 @@ Review the baseline before committing it. A changed contract fingerprint means t
 - [Manifest reference](docs/manifest.md)
 - [CI integration](docs/ci.md)
 - [Limitations and threat model](SECURITY.md)
+- [Validation evidence and benchmark](docs/release-evidence.md)
 - [Roadmap](ROADMAP.md)
 - [Contributing](CONTRIBUTING.md)
 
 ## Status
 
-Initial alpha release. The included sample and unit/integration tests have been tested locally using Python 3.12 on Linux. The repository defines a proposed Windows, Linux and macOS CI matrix; passing local tests is not evidence that every platform has passed CI. Independent adoption and compatibility with real downstream projects remain to be evaluated. API credits are not required to use ContractDelta.
+Alpha software. The original v0.1 CI matrix passed all nine jobs across Windows, Linux and macOS with Python 3.11–3.13. v0.2 adds features and has passed local validation; check Actions for the latest cross-platform results. Independent adoption and compatibility with real downstream projects remain to be evaluated. API credits are not required to use ContractDelta.
 
 Run the test suite:
 
 ```bash
 python -m pip install .
 python -m unittest discover -s tests -v
+```
+
+## Benchmark (development fixture)
+
+A reproducible microbenchmark of 16 independent Python subprocess cases over three rounds measured a median **2.07 seconds** with one worker and **0.52 seconds** with four workers in the Linux/Python 3.12 development environment. This is an illustrative sleep-based workload (approximately 3.96× speedup), not a production performance claim.
+
+```bash
+python scripts/benchmark.py
 ```
 
 ## Safety
